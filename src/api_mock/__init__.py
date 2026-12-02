@@ -32,7 +32,7 @@ async def mock(endpoint: str, request: Request):
 
     # Build a dictionary from the query args and the request path.
     data = dict(request.query_params)
-    data[""] = endpoint
+    data["/"] = endpoint
 
     # Generate fingerprint of the dictionary.
     filename = f"{fingerprint(data)}.txt"
