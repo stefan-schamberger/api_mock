@@ -3,9 +3,12 @@
 Forwards requests to the real AI backend.
 Restricts to a specific model and keeps the paid API key a secret."""
 
-import httpx
+import logging
+
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
+
+from .client import client, lifespan
 
 # The real AI backend URL to proxy requests to.
 # Currently pointing to the turbo-fieldfare service running on my macbook.
@@ -20,8 +23,8 @@ TARGET_MODEL = "gemma-4-26b-a4b-it"
 # Cuurently my 'very secret key'.
 LOCAL_API_KEY = "my-secret-key"
 
-
-router = APIRouter()
+logger = logging.getLogger(__name__)
+router = APIRouter(lifespan=lifespan)
 
 
 @router.get("/models")
@@ -61,8 +64,6 @@ async def proxy_chat(request: Request):
     body = await request.json()
     body["model"] = TARGET_MODEL
 
-    client = httpx.AsyncClient(timeout=120.0)
-
     async def response_generator():
         try:
             async with client.stream(
@@ -73,8 +74,8 @@ async def proxy_chat(request: Request):
             ) as response:
                 async for chunk in response.aiter_bytes():
                     yield chunk
-        finally:
-            await client.aclose()
+        except HTTPException as e:
+            logger.error("Error proxying request: %s", e.detail)
 
     is_stream = body.get("stream", False)
     return StreamingResponse(
